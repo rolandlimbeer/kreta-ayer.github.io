@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chapterhouse · Whirlpool 35 — 3D Seat Map, Kreta Ayer People's Theatre</title>
+<meta name="claude:search" content="Interactive 3D seat map of Kreta Ayer People’s Theatre in Singapore for the Chapterhouse Whirlpool 35 concert. Rotate the hall, click seats or the standing pit to see a best-seat score, and view the stage from any seat. Dark purple theme with yellow seated and blue standing zones, like a venue seating chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#140f2b; --panel:rgba(20,16,44,.86); --line:rgba(170,160,255,.18);
+  --text:#ece9ff; --muted:#a49fc8; --seat:#f6c400; --stand:#2f6bff; --vip:#ff5fa2;
+  --accent:#f6c400;
+  --font-d:'Barlow Condensed','Arial Narrow',sans-serif;
+  --font-b:'General Sans','Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font-b);font-size:14px;overflow:hidden}
+#app{position:fixed;inset:0}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.brand{z-index:4;position:absolute;top:18px;left:22px;pointer-events:none}
+.eyebrow{font-family:var(--font-d);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-size:14px;font-weight:600}
+.brand h1{font-family:var(--font-d);font-weight:700;font-size:38px;line-height:1;letter-spacing:.02em;text-transform:uppercase}
+.brand h1 span{display:block;font-weight:500;font-size:20px;letter-spacing:.35em;color:var(--muted);margin-top:4px}
+
+.panel{z-index:5;position:absolute;top:16px;right:16px;width:330px;max-height:calc(100% - 32px);overflow:auto;background:var(--panel);
+  backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:16px 16px 12px}
+.panel section{padding:12px 0;border-top:1px solid var(--line)}
+.panel section:first-child{border-top:0;padding-top:4px}
+.panel h2{font-family:var(--font-d);font-size:15px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.panel-toggle{display:none}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(255,255,255,.06);border-radius:9px;padding:3px;gap:3px}
+.seg button,.views button,.exitpov,.card .go,.panel-toggle{font:inherit;color:var(--text);background:transparent;border:0;border-radius:7px;padding:8px 6px;cursor:pointer;font-weight:500}
+.seg button.on{background:var(--accent);color:#1a1430}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.views button{background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.views button:hover,.seg button:not(.on):hover{background:rgba(255,255,255,.12)}
+.legend{margin-top:12px;display:grid;gap:8px}
+.lg{display:flex;gap:10px;align-items:center}
+.lg i{width:18px;height:18px;border-radius:4px;flex:none}
+.lg b{display:block;font-weight:600}
+.lg span{color:var(--muted);font-size:12.5px}
+.note{color:var(--muted);font-size:12.5px;line-height:1.45}
+.ramp{height:12px;border-radius:6px;background:linear-gradient(90deg,#3b2a7a,#7b3fb0,#d9468f,#ff8a3d,#ffe14d)}
+.ramp-l{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:-4px}
+.hidden{display:none!important}
+.hint{color:var(--muted);font-size:13px;line-height:1.45}
+.card .big{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.card .big strong{font-family:var(--font-d);font-size:40px;line-height:1;color:var(--accent)}
+.card .big span{color:var(--muted)}
+.card .where{font-weight:600;margin-bottom:8px}
+.bars{display:grid;gap:5px;margin:8px 0 10px}
+.bar{display:grid;grid-template-columns:92px 1fr 30px;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}
+.bar div{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+.bar div i{display:block;height:100%;background:var(--accent)}
+.bar em{font-style:normal;text-align:right;color:var(--text)}
+.card .verdict{font-size:13px;line-height:1.45;margin-bottom:10px}
+.card .go{width:100%;background:var(--accent);color:#1a1430;font-weight:600}
+.ranks{list-style:none;display:grid;gap:8px;counter-reset:r}
+.ranks li{counter-increment:r;display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:start;padding:8px;border-radius:8px;background:rgba(255,255,255,.04);cursor:pointer}
+.ranks li:hover{background:rgba(255,255,255,.09)}
+.ranks li::before{content:counter(r);font-family:var(--font-d);font-weight:700;font-size:20px;color:var(--accent);line-height:1}
+.ranks b{display:block;font-weight:600;font-size:13.5px}
+.ranks span{color:var(--muted);font-size:12.5px;line-height:1.4}
+.ranks em{font-style:normal;font-family:var(--font-d);font-size:20px;font-weight:600}
+.tip{z-index:7;position:absolute;pointer-events:none;background:#0d0a1f;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;opacity:0;transition:opacity .12s;white-space:nowrap}
+.foot{position:absolute;left:22px;bottom:14px;color:var(--muted);font-size:12px;max-width:min(560px,calc(100% - 380px))}
+.exitpov{z-index:6;position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--accent);color:#1a1430;font-weight:600;padding:10px 18px}
+
+@media (max-width:760px){
+  .brand{top:12px;left:14px}
+  .brand h1{font-size:28px}.brand h1 span{font-size:15px}
+  .panel{top:auto;bottom:0;right:0;left:0;width:auto;max-height:46%;border-radius:14px 14px 0 0;padding:10px 14px}
+  .panel-toggle{display:block;width:100%;background:rgba(255,255,255,.06);margin-bottom:6px;padding:6px}
+  .panel.collapsed #panelBody{display:none}
+  .foot{display:none}
+  .exitpov{bottom:auto;top:84px}
+}
+
+</style>
+<link rel="icon" href="data:,">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.183.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene" aria-label="3D model of Kreta Ayer People's Theatre seating for the Chapterhouse concert"></canvas>
+
+  <header class="brand">
+    <div class="eyebrow">7 March 2027 · Kreta Ayer People's Theatre</div>
+    <h1>Chapterhouse <span>Whirlpool 35</span></h1>
+  </header>
+
+  <aside class="panel" id="panel">
+    <button class="panel-toggle" id="panelToggle" aria-expanded="true" aria-controls="panelBody">Hide panel</button>
+    <div id="panelBody">
+      <section>
+        <h2>Colour seats by</h2>
+        <div class="seg" role="tablist">
+          <button class="on" data-mode="price" role="tab" aria-selected="true">Price zone</button>
+          <button data-mode="score" role="tab" aria-selected="false">Best-seat score</button>
+        </div>
+        <div class="legend" id="legendPrice">
+          <div class="lg"><i style="background:var(--seat)"></i><div><b>Seated</b><span>S$138 presale · S$148 general</span></div></div>
+          <div class="lg"><i style="background:var(--stand)"></i><div><b>Standing pit</b><span>S$138 presale · S$148 general</span></div></div>
+          <div class="lg"><i style="border:2px dashed var(--vip)"></i><div><b>VIP add-on</b><span>S$200 · meet &amp; greet + priority entry</span></div></div>
+          <p class="note">Every zone costs the same, so location is about getting in early, not paying more.</p>
+        </div>
+        <div class="legend hidden" id="legendScore">
+          <div class="ramp"></div>
+          <div class="ramp-l"><span>Weaker</span><span>Better</span></div>
+          <p class="note">Score blends sightline clearance (30%), distance to stage (25%), viewing angle (25%) and sound balance (20%).</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Camera</h2>
+        <div class="views">
+          <button data-view="overview">Overview</button>
+          <button data-view="stage">From stage</button>
+          <button data-view="top">Top-down</button>
+          <button data-view="best">Best seat</button>
+        </div>
+      </section>
+
+      <section id="seatCard" class="card">
+        <h2>Selected spot</h2>
+        <p class="hint">Click or tap any seat or the standing pit to see its score, then look at the stage from there.</p>
+      </section>
+
+      <section>
+        <h2>Top spots</h2>
+        <ol class="ranks" id="ranks"></ol>
+      </section>
+    </div>
+  </aside>
+
+  <div class="tip" id="tip" role="status"></div>
+  <div class="foot">Model built from venue photos (pa.gov.sg) and the LAMC seat map. About 940 seats; row positions are approximate.</div>
+  <button class="exitpov hidden" id="exitPov">Exit seat view</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ---------------- Venue model (metres; stage front edge at z = 0, audience at +z) ---------------- */
+const SEAT_W = 0.52, ROW_D = 0.95, SEATED_EYE = 1.15, STAND_EYE = 1.62, HEAD = 0.1;
+const STAGE_H = 1.0, FOCUS = new THREE.Vector3(0, 1.9, -2.5);
+const PIT = { x0: -8.6, x1: 8.6, z0: 0.9, z1: 5.0, step: 0.72 };
+
+// Tiers: base floor height, rake per row. Blocks share the tier's rows.
+const TIERS = [
+  { id: 'stalls', name: 'Stalls', z0: 5.7, rows: 7, base: 0.15, rake: 0.12,
+    blocks: [ { id: 'L', x0: -12.7, x1: -6.0 }, { id: 'C', x0: -5.0, x1: 5.0 }, { id: 'R', x0: 6.0, x1: 12.7 } ] },
+  { id: 'upperF', name: 'Upper front', z0: 13.7, rows: 6, base: 1.05, rake: 0.30,
+    blocks: [ { id: 'L', x0: -12.7, x1: -6.0 }, { id: 'C', x0: -5.0, x1: 5.0 }, { id: 'R', x0: 6.0, x1: 12.7 } ] },
+  { id: 'upperR', name: 'Upper rear', z0: 20.4, rows: 6, base: 3.1, rake: 0.32,
+    blocks: [ { id: 'L', x0: -12.7, x1: -5.0 }, { id: 'C', x0: -4.0, x1: 4.0 }, { id: 'R', x0: 5.0, x1: 12.7 } ] },
+];
+const SIDE = { L: 'left', C: 'centre', R: 'right' };
+
+/* ---------------- Build seat & pit spot list ---------------- */
+const spots = []; // {kind, x, y(floor), z, eye, tier, block, row, seat, label}
+const rowObstacles = []; // heads of every seated row: {z, head}
+for (const t of TIERS) {
+  for (let r = 0; r < t.rows; r++) {
+    const z = t.z0 + r * ROW_D, floor = t.base + r * t.rake;
+    rowObstacles.push({ z, head: floor + SEATED_EYE + HEAD, tier: t.id });
+    for (const b of t.blocks) {
+      const n = Math.floor((b.x1 - b.x0) / SEAT_W);
+      const off = ((b.x1 - b.x0) - n * SEAT_W) / 2 + SEAT_W / 2;
+      for (let s = 0; s < n; s++) {
+        const x = b.x0 + off + s * SEAT_W;
+        spots.push({ kind: 'seat', x, y: floor, z, eye: floor + SEATED_EYE, tier: t.id, tierName: t.name,
+          block: b.id, row: r + 1, seat: s + 1, blockKey: t.id + b.id });
+      }
+    }
+  }
+}
+const seatCount = spots.length;
+for (let z = PIT.z0 + PIT.step / 2, ri = 1; z < PIT.z1; z += PIT.step, ri++) {
+  for (let x = PIT.x0 + PIT.step / 2; x < PIT.x1; x += PIT.step) {
+    const block = x < -2.9 ? 'L' : x > 2.9 ? 'R' : 'C';
+    spots.push({ kind: 'pit', x, y: 0, z, eye: STAND_EYE, tier: 'pit', tierName: 'Standing pit', block, row: ri, blockKey: 'pit' + block });
+  }
+}
+
+/* ---------------- Scoring model ---------------- */
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const SPK_L = new THREE.Vector2(-9.6, -0.4), SPK_R = new THREE.Vector2(9.6, -0.4);
+function lowestVisible(sp) {
+  // Lowest point visible on the performer plane (z = FOCUS.z) past every obstacle in front.
+  const obs = [];
+  if (sp.kind === 'seat') {
+    obs.push({ z: PIT.z1 - 0.2, head: STAND_EYE + HEAD }); // standing crowd at back of pit
+    for (const o of rowObstacles) if (o.z < sp.z - 0.1) obs.push(o);
+  } else {
+    if (sp.z - PIT.step > PIT.z0) obs.push({ z: sp.z - PIT.step, head: STAND_EYE + HEAD });
+  }
+  let lo = STAGE_H; // stage floor
+  const dz = sp.z - FOCUS.z;
+  for (const o of obs) {
+    const t = dz / (sp.z - o.z);
+    lo = Math.max(lo, sp.eye + (o.head - sp.eye) * t);
+  }
+  return lo;
+}
+function scoreSpot(sp) {
+  const lo = lowestVisible(sp);
+  let sight = clamp(1 - (lo - STAGE_H) / 1.5); // 1 = see the stage floor, 0 = only above performers' heads
+  if (sp.kind === 'pit') sight = clamp(1 - (sp.row - 1) * 0.14, 0.35, 1); // pit: you can shift around heads
+  const dx = sp.x, dzs = sp.z - FOCUS.z;
+  const d = Math.hypot(dx, dzs);
+  const dist = d < 6 ? 0.62 + 0.38 * clamp((d - 3) / 3) : d <= 15 ? 1 : clamp(1 - (d - 15) / 22, 0.3, 1);
+  const ang = Math.atan2(Math.abs(dx), dzs) * 180 / Math.PI;
+  const angle = clamp(1 - ang / 55);
+  const p = new THREE.Vector2(sp.x, sp.z);
+  const dl = p.distanceTo(SPK_L), dr = p.distanceTo(SPK_R);
+  const balance = 1 - clamp(Math.abs(dl - dr) / 9);
+  const near = clamp((Math.min(dl, dr) - 3) / 7);
+  let sound = 0.6 * balance + 0.4 * near;
+  if (sp.tier === 'upperR' && sp.row >= 3) sound *= 0.86; // under the low rear ceiling / control-room soffit
+  const total = 0.30 * sight + 0.25 * dist + 0.25 * angle + 0.20 * sound;
+  return { sight, dist, angle, sound, total, d, ang, lo };
+}
+spots.forEach(s => (s.sc = scoreSpot(s)));
+const tot = spots.map(s => s.sc.total), tMin = Math.min(...tot), tMax = Math.max(...tot);
+spots.forEach(s => (s.score = Math.round(40 + 60 * (s.sc.total - tMin) / (tMax - tMin))));
+const bestSeat = spots.filter(s => s.kind === 'seat').reduce((a, b) => (b.score > a.score ? b : a));
+
+/* ---------------- Renderer & scene ---------------- */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x140f2b);
+scene.fog = new THREE.Fog(0x140f2b, 60, 120);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.domElement.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+document.getElementById('app').insertBefore(labelRenderer.domElement, canvas.nextSibling);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 6; controls.maxDistance = 90;
+
+scene.add(new THREE.HemisphereLight(0xcfc6ff, 0x2a1a20, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 1.6);
+key.position.set(-14, 30, 26); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 90 });
+scene.add(key);
+const stageWash = new THREE.SpotLight(0x8f6bff, 60, 30, 0.6, 0.5, 1.2);
+stageWash.position.set(0, 7.5, 4); stageWash.target.position.set(0, 1, -4); scene.add(stageWash, stageWash.target);
+
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
+const box = (w, h, d, m, x, y, z, shadow = true) => {
+  const g = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  g.position.set(x, y, z); g.receiveShadow = shadow; g.castShadow = shadow; scene.add(g); return g;
+};
+
+// Room shell (from photos: timber-slat side walls, red carpet aisles, wide proscenium stage)
+const HALL_X = 14.6, BACK_Z = 27.6;
+box(HALL_X * 2, 0.1, BACK_Z + 9, mat(0x5b1820), 0, -0.05, (BACK_Z - 9) / 2, false);
+const wood = mat(0x6b3a22, { roughness: 0.7 });
+box(0.4, 9, BACK_Z + 9, wood, -HALL_X - 0.2, 4.5, (BACK_Z - 9) / 2);
+box(0.4, 9, BACK_Z + 9, wood, HALL_X + 0.2, 4.5, (BACK_Z - 9) / 2);
+box(HALL_X * 2 + 0.8, 9, 0.4, mat(0x4a2618), 0, 4.5, BACK_Z + 0.2);
+// control room window on rear wall
+box(4.2, 1.2, 0.1, mat(0x9fb8d0, { emissive: 0x31465a, roughness: 0.2 }), 0, 6.9, BACK_Z - 0.02, false);
+// low rear ceiling soffit seen in the stage-view photo
+const soffit = box(HALL_X * 2, 0.5, 4.6, mat(0xcfc7c2), 0, 7.95, BACK_Z - 2.3);
+soffit.visible = false; // only shown in seat view
+
+// Stage
+const stageMat = mat(0x9a6a3f, { roughness: 0.55 });
+box(18.4, STAGE_H, 8.4, stageMat, 0, STAGE_H / 2, -4.2);
+box(18.4, STAGE_H, 0.08, mat(0x2a0d12), 0, STAGE_H / 2, 0.02, false);
+box(18.4, 7.5, 0.3, mat(0x3a0c14), 0, STAGE_H + 3.75, -8.3); // back curtain
+box(18.4, 1.3, 0.3, mat(0xb08a35, { roughness: 0.5 }), 0, 7.6, -0.6); // gold valance
+box(5.2, 8.3, 0.6, wood, -11.9, 4.15, -0.6); box(5.2, 8.3, 0.6, wood, 11.9, 4.15, -0.6); // proscenium cheeks
+box(HALL_X * 2, 1.2, 0.6, wood, 0, 8.9, -0.6);
+for (const sx of [-1, 1]) {
+  box(3.6, 2.4, 0.06, mat(0xf2f2f2, { emissive: 0x555566 }), sx * 11.9, 5.1, -0.25, false); // projection screens
+  box(1.2, 2.6, 1.0, mat(0x111111), sx * 9.6, STAGE_H + 1.3, -0.9); // PA stacks
+}
+// Band gear: drum riser, amps, mic stands
+box(3.6, 0.45, 2.6, mat(0x222031), 0, STAGE_H + 0.22, -5.4);
+box(1.6, 0.9, 1.2, mat(0x3a3550), 0, STAGE_H + 0.9, -5.4);
+for (const ax of [-5.5, -3.2, 3.2, 5.5]) box(1.0, 1.0, 0.6, mat(0x1b1b1b), ax, STAGE_H + 0.5, -6.6);
+for (const mx of [-3.4, 0, 3.4]) box(0.05, 1.5, 0.05, mat(0x888888, { metalness: 0.8 }), mx, STAGE_H + 0.75, -1.8, false);
+box(18, 0.25, 0.25, mat(0x222222, { metalness: 0.6 }), 0, 7.0, -1.6); // lighting truss
+for (let i = -7; i <= 7; i += 2) {
+  const l = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 12), mat(0x111111, { emissive: 0x6650ff, emissiveIntensity: 0.6 }));
+  l.position.set(i, 6.7, -1.6); scene.add(l);
+}
+
+// Tier risers (stepped floors)
+const riserMat = mat(0x4a1219);
+for (const t of TIERS) {
+  for (let r = 0; r < t.rows; r++) {
+    const floor = t.base + t.rake * r, z = t.z0 + r * ROW_D;
+    box(HALL_X * 2 - 0.1, floor, ROW_D, riserMat, 0, floor / 2, z + 0.1);
+  }
+}
+// cross aisle / landing between tiers
+box(HALL_X * 2 - 0.1, 0.95, 1.4, riserMat, 0, 0.475, 12.9);
+box(HALL_X * 2 - 0.1, 2.9, 1.0, riserMat, 0, 1.45, 19.85);
+// rear landing
+const lastFloor = TIERS[2].base + TIERS[2].rake * 5;
+box(HALL_X * 2 - 0.1, lastFloor, BACK_Z - 26.1, riserMat, 0, lastFloor / 2, (26.1 + BACK_Z) / 2);
+
+/* ---------------- Seats (instanced) ---------------- */
+const seatGeo = mergeGeometries([
+  new THREE.BoxGeometry(0.46, 0.12, 0.44).translate(0, 0.46, -0.02),
+  new THREE.BoxGeometry(0.46, 0.58, 0.09).translate(0, 0.72, 0.22),
+  new THREE.BoxGeometry(0.06, 0.24, 0.4).translate(0.25, 0.6, 0),
+]);
+const seatMesh = new THREE.InstancedMesh(seatGeo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), seatCount);
+seatMesh.castShadow = true; seatMesh.receiveShadow = true;
+const pitCount = spots.length - seatCount;
+const pitMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(PIT.step * 0.9, 0.05, PIT.step * 0.9), new THREE.MeshStandardMaterial({ roughness: 0.5 }), pitCount);
+const dummy = new THREE.Object3D();
+spots.forEach((s, i) => {
+  dummy.position.set(s.x, s.y, s.z);
+  dummy.rotation.set(0, s.kind === 'seat' ? Math.atan2(s.x, s.z + 8) : 0, 0); // side blocks fan toward the stage
+  dummy.updateMatrix();
+  if (s.kind === 'seat') { s.idx = i; seatMesh.setMatrixAt(i, dummy.matrix); }
+  else { s.idx = i - seatCount; dummy.position.y = 0.03; dummy.updateMatrix(); pitMesh.setMatrixAt(s.idx, dummy.matrix); }
+});
+scene.add(seatMesh, pitMesh);
+
+// Simulated standing crowd (shown in seat view to reveal blocked sightlines)
+const crowd = new THREE.Group();
+const personGeo = mergeGeometries([
+  new THREE.CapsuleGeometry(0.2, 1.05, 4, 8).translate(0, 0.73, 0),
+  new THREE.SphereGeometry(0.12, 10, 8).translate(0, 1.62, 0),
+]);
+const crowdMesh = new THREE.InstancedMesh(personGeo, mat(0x17122e), pitCount);
+let ci = 0; const rnd = mulberry(7);
+spots.filter(s => s.kind === 'pit').forEach(s => {
+  dummy.position.set(s.x + (rnd() - 0.5) * 0.3, 0, s.z + (rnd() - 0.5) * 0.3);
+  const k = 0.92 + rnd() * 0.12; dummy.scale.set(1, k, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+  crowdMesh.setMatrixAt(ci++, dummy.matrix);
+});
+dummy.scale.set(1, 1, 1);
+crowd.add(crowdMesh); crowd.visible = false; scene.add(crowd);
+function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// Selection marker
+const marker = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.7, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+marker.rotation.x = Math.PI; marker.visible = false; scene.add(marker);
+
+/* ---------------- Labels ---------------- */
+function label(text, x, y, z, cls = '') {
+  const el = document.createElement('div'); el.className = 'zlabel ' + cls; el.textContent = text;
+  el.style.cssText = 'font:600 13px Barlow Condensed,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(13,10,31,.72);padding:3px 8px;border-radius:5px;border:1px solid rgba(170,160,255,.25)';
+  const o = new CSS2DObject(el); o.position.set(x, y, z); scene.add(o); return o;
+}
+const labels = [
+  label('Stage', 0, STAGE_H + 0.4, -3.2),
+  label('Standing pit', 0, 0.6, 3.0),
+  label('Stalls', 0, 2.2, 8.6),
+  label('Upper front', 0, 4.4, 16.2),
+  label('Upper rear', 0, 6.6, 23.0),
+];
+
+/* ---------------- Colouring ---------------- */
+const RAMP = ['#3b2a7a', '#7b3fb0', '#d9468f', '#ff8a3d', '#ffe14d'].map(c => new THREE.Color(c));
+function rampColor(t) {
+  t = clamp(t) * (RAMP.length - 1); const i = Math.min(Math.floor(t), RAMP.length - 2);
+  return RAMP[i].clone().lerp(RAMP[i + 1], t - i);
+}
+const C_SEAT = new THREE.Color('#f6c400'), C_STAND = new THREE.Color('#2f6bff'), C_SEL = new THREE.Color('#ffffff');
+let mode = 'price', selected = null;
+function paint() {
+  spots.forEach(s => {
+    let c = mode === 'price' ? (s.kind === 'seat' ? C_SEAT : C_STAND) : rampColor((s.score - 40) / 60);
+    if (s === selected) c = C_SEL;
+    (s.kind === 'seat' ? seatMesh : pitMesh).setColorAt(s.idx, c);
+  });
+  seatMesh.instanceColor.needsUpdate = true; pitMesh.instanceColor.needsUpdate = true;
+}
+paint();
+
+/* ---------------- UI ---------------- */
+const describe = s => s.kind === 'seat'
+  ? `${s.tierName}, ${SIDE[s.block]} block · Row ${s.row} · Seat ${s.seat}`
+  : `Standing pit, ${SIDE[s.block]} · ${s.row === 1 ? 'barrier row' : (s.row - 1).toFixed(0) + ' row' + (s.row > 2 ? 's' : '') + ' back'}`;
+function verdict(s) {
+  const sc = s.sc, notes = [];
+  if (s.kind === 'pit') {
+    notes.push(s.row <= 2 ? 'Right at the barrier: closest you can get, but you\u2019re within a few metres of the PA, so bring earplugs.' : 'In the crowd: sightlines depend on who stands in front of you; the 1 m high stage helps.');
+  } else {
+    if (sc.lo > 2.0) notes.push('The standing crowd and rows ahead hide most of the stage; you mostly see performers from the chest up.');
+    else if (sc.lo > 1.45) notes.push('You\u2019ll see the band clearly but lose the stage floor behind the pit crowd.');
+    else notes.push('Clear sightline over the pit and the rows ahead.');
+    if (sc.ang > 28) notes.push('Sharp side angle: one PA stack dominates and the far side of the stage is foreshortened.');
+    if (sc.d > 22) notes.push('Far from the stage; good overall sound, small performers.');
+    if (s.tier === 'upperR' && s.row >= 3) notes.push('Under the lower rear ceiling, where sound can feel a little boxed in.');
+  }
+  return notes.join(' ');
+}
+const card = document.getElementById('seatCard');
+function showCard(s) {
+  const pct = v => Math.round(v * 100);
+  card.innerHTML = `<h2>Selected spot</h2>
+    <div class="big"><strong>${s.score}</strong><span>/ 100 seat score</span></div>
+    <div class="where">${describe(s)}</div>
+    <div class="note">${s.sc.d.toFixed(1)} m from the band · ${Math.round(s.sc.ang)}° off centre · ${s.kind === 'seat' ? 'S$138 / S$148 seated' : 'S$138 / S$148 standing'}</div>
+    <div class="bars">
+      ${[['Sightline', s.sc.sight], ['Distance', s.sc.dist], ['Angle', s.sc.angle], ['Sound', s.sc.sound]].map(([k, v]) =>
+        `<div class="bar">${k}<div><i style="width:${pct(v)}%"></i></div><em>${pct(v)}</em></div>`).join('')}
+    </div>
+    <p class="verdict">${verdict(s)}</p>
+    <button class="go" id="goPov">View the stage from here</button>`;
+  document.getElementById('goPov').onclick = () => enterPov(s);
+}
+function select(s, fly = false) {
+  selected = s; paint();
+  marker.visible = true; marker.position.set(s.x, s.y + (s.kind === 'seat' ? 1.7 : 2.3), s.z);
+  showCard(s);
+  if (fly && !pov) flyTo(new THREE.Vector3(s.x - 9, s.y + 11, s.z + 14), new THREE.Vector3(s.x * 0.6, s.y, s.z - 4));
+}
+
+// Rankings by block
+const groups = {};
+spots.forEach(s => { (groups[s.blockKey] ??= []).push(s); });
+const blockName = k => k.startsWith('pit') ? `Standing pit, ${SIDE[k.slice(3)]}` : `${TIERS.find(t => k.startsWith(t.id)).name}, ${SIDE[k.slice(-1)]}`;
+const ranked = Object.entries(groups).map(([k, arr]) => {
+  const sorted = [...arr].sort((a, b) => b.score - a.score);
+  const top = sorted.slice(0, Math.max(3, Math.ceil(arr.length * 0.25)));
+  return { k, best: sorted[0], avg: Math.round(top.reduce((a, b) => a + b.score, 0) / top.length), n: arr.length };
+}).sort((a, b) => b.avg - a.avg).slice(0, 5);
+const ranksEl = document.getElementById('ranks');
+ranked.forEach(r => {
+  const li = document.createElement('li');
+  const b = r.best;
+  li.innerHTML = `<div><b>${blockName(r.k)}</b><span>Best: ${b.kind === 'seat' ? 'row ' + b.row + ', seat ' + b.seat : b.row === 1 ? 'barrier' : 'row ' + b.row} · ${b.sc.d.toFixed(0)} m away</span></div><em>${r.avg}</em>`;
+  li.onclick = () => select(b, true);
+  ranksEl.appendChild(li);
+});
+
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll('.seg button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+  document.getElementById('legendPrice').classList.toggle('hidden', mode !== 'price');
+  document.getElementById('legendScore').classList.toggle('hidden', mode !== 'score');
+  paint();
+});
+const VIEWS = {
+  overview: [new THREE.Vector3(-20, 24, 40), new THREE.Vector3(5, 0, 9)],
+  stage: [new THREE.Vector3(0, 4.2, -5.5), new THREE.Vector3(0, 2.2, 14)],
+  top: [new THREE.Vector3(0, 48, 10.5), new THREE.Vector3(0, 0, 10)],
+};
+document.querySelectorAll('.views button').forEach(b => b.onclick = () => {
+  const v = b.dataset.view;
+  if (v === 'best') { select(bestSeat); enterPov(bestSeat); return; }
+  exitPov(false); flyTo(...VIEWS[v]);
+});
+const panel = document.getElementById('panel'), pt = document.getElementById('panelToggle');
+pt.onclick = () => { const c = panel.classList.toggle('collapsed'); pt.textContent = c ? 'Show panel' : 'Hide panel'; pt.setAttribute('aria-expanded', !c); };
+
+/* ---------------- Camera animation & seat POV ---------------- */
+let anim = null, pov = null, yaw = 0, pitch = 0;
+function flyTo(pos, target, dur = 1100) {
+  anim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, s: performance.now(), dur };
+}
+const exitBtn = document.getElementById('exitPov');
+function enterPov(s) {
+  pov = s; yaw = 0; pitch = 0; controls.enabled = false; crowd.visible = true; soffit.visible = true; marker.visible = false;
+  labels.forEach(l => (l.visible = false));
+  exitBtn.classList.remove('hidden'); document.querySelector('.foot').classList.add('hidden');
+  flyTo(new THREE.Vector3(s.x, s.eye, s.z), FOCUS.clone(), 1300);
+}
+function exitPov(fly = true) {
+  if (!pov) return;
+  const s = pov; pov = null; controls.enabled = true; crowd.visible = false; soffit.visible = false; labels.forEach(l => (l.visible = true));
+  exitBtn.classList.add('hidden'); document.querySelector('.foot').classList.remove('hidden'); if (selected) marker.visible = true;
+  if (fly) flyTo(new THREE.Vector3(s.x - 9, s.y + 11, s.z + 14), new THREE.Vector3(s.x * 0.6, s.y, s.z - 4));
+}
+exitBtn.onclick = () => exitPov();
+
+/* ---------------- Picking ---------------- */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = document.getElementById('tip');
+function pick(e) {
+  const r = canvas.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects([seatMesh, pitMesh], false)[0];
+  if (!hit) return null;
+  return hit.object === seatMesh ? spots[hit.instanceId] : spots[seatCount + hit.instanceId];
+}
+let down = null, dragging = false;
+canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, yaw, pitch }; dragging = false; });
+canvas.addEventListener('pointermove', e => {
+  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) dragging = true;
+  if (pov && down) {
+    yaw = clamp(down.yaw - (e.clientX - down.x) * 0.004, -1.2, 1.2);
+    pitch = clamp(down.pitch + (e.clientY - down.y) * 0.003, -0.5, 0.5);
+    return;
+  }
+  if (pov || e.pointerType === 'touch') return;
+  const s = pick(e);
+  if (s) {
+    tip.textContent = `${describe(s)} · score ${s.score}`;
+    const r = canvas.getBoundingClientRect();
+    const tx = Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 8);
+    tip.style.left = tx + 'px'; tip.style.top = (e.clientY - r.top + 14) + 'px'; tip.style.opacity = 1;
+    canvas.style.cursor = 'pointer';
+  } else { tip.style.opacity = 0; canvas.style.cursor = 'grab'; }
+});
+canvas.addEventListener('pointerup', e => {
+  if (!dragging && !pov) { const s = pick(e); if (s) select(s); }
+  down = null;
+});
+canvas.addEventListener('pointerleave', () => { tip.style.opacity = 0; });
+
+/* ---------------- Loop ---------------- */
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); labelRenderer.setSize(w, h);
+  camera.aspect = w / h; camera.fov = w < 760 ? 60 : 45; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+camera.position.copy(VIEWS.overview[0]); controls.target.copy(VIEWS.overview[1]);
+if (innerWidth < 760) {
+  camera.position.set(-26, 44, 52); controls.target.set(0, 0, 17);
+  VIEWS.overview = [camera.position.clone(), controls.target.clone()];
+  panel.classList.add('collapsed'); pt.textContent = 'Show panel'; pt.setAttribute('aria-expanded', false);
+}
+const ease = t => 1 - Math.pow(1 - t, 3);
+const lookTmp = new THREE.Vector3();
+renderer.setAnimationLoop(t => {
+  if (anim) {
+    const k = ease(clamp((t - anim.s) / anim.dur));
+    camera.position.lerpVectors(anim.p0, anim.p1, k);
+    controls.target.lerpVectors(anim.t0, anim.t1, k);
+    if (k >= 1) anim = null;
+  }
+  if (pov) {
+    const base = controls.target.clone().sub(camera.position);
+    const len = base.length();
+    const az = Math.atan2(base.x, -base.z) + yaw, el = Math.asin(base.y / len) + pitch;
+    lookTmp.set(camera.position.x + Math.sin(az) * Math.cos(el) * len, camera.position.y + Math.sin(el) * len, camera.position.z - Math.cos(az) * Math.cos(el) * len);
+    camera.lookAt(lookTmp);
+  } else {
+    controls.update();
+  }
+  marker.position.y += Math.sin(t / 300) * 0.004;
+  renderer.render(scene, camera); labelRenderer.render(scene, camera);
+});
+window.__debug = { spots, bestSeat, ranked };
+
+</script>
+</body>
+</html>
